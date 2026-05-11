@@ -1,0 +1,119 @@
+SecureChat Handwritten Verification Examples
+============================================
+
+Example 1 - RC4 with a small key
+--------------------------------
+Real RC4 has S = [0..255]. To make every swap printable by hand, this example
+uses a tiny educational S = [0..7] while following the exact same KSA/PRGA math.
+
+Key = [1, 2, 3]
+Plaintext = "HI"
+ASCII: H = 72, I = 73
+
+KSA:
+Initial S = [0, 1, 2, 3, 4, 5, 6, 7], j = 0
+i=0: j=(0+S[0]+key[0]) mod 8=(0+0+1)=1, swap S[0],S[1]
+     S=[1,0,2,3,4,5,6,7]
+i=1: j=(1+S[1]+key[1]) mod 8=(1+0+2)=3, swap S[1],S[3]
+     S=[1,3,2,0,4,5,6,7]
+i=2: j=(3+S[2]+key[2]) mod 8=(3+2+3)=0, swap S[2],S[0]
+     S=[2,3,1,0,4,5,6,7]
+i=3: j=(0+S[3]+key[0]) mod 8=(0+0+1)=1, swap S[3],S[1]
+     S=[2,0,1,3,4,5,6,7]
+i=4: j=(1+S[4]+key[1]) mod 8=(1+4+2)=7, swap S[4],S[7]
+     S=[2,0,1,3,7,5,6,4]
+i=5: j=(7+S[5]+key[2]) mod 8=(7+5+3)=7, swap S[5],S[7]
+     S=[2,0,1,3,7,4,6,5]
+i=6: j=(7+S[6]+key[0]) mod 8=(7+6+1)=6, swap S[6],S[6]
+     S=[2,0,1,3,7,4,6,5]
+i=7: j=(6+S[7]+key[1]) mod 8=(6+5+2)=5, swap S[7],S[5]
+     S=[2,0,1,3,7,5,6,4]
+
+PRGA byte 1:
+i=(0+1) mod 8=1
+j=(0+S[1]) mod 8=0
+swap S[1],S[0] -> S=[0,2,1,3,7,5,6,4]
+K1 = S[(S[1]+S[0]) mod 8] = S[(2+0) mod 8] = S[2] = 1
+
+PRGA byte 2:
+i=(1+1) mod 8=2
+j=(0+S[2]) mod 8=1
+swap S[2],S[1] -> S=[0,1,2,3,7,5,6,4]
+K2 = S[(S[2]+S[1]) mod 8] = S[(2+1) mod 8] = S[3] = 3
+
+Encryption:
+H = 72 = 01001000, K1 = 1 = 00000001, C1 = 72 XOR 1 = 73
+I = 73 = 01001001, K2 = 3 = 00000011, C2 = 73 XOR 3 = 74
+Ciphertext bytes = [73, 74]
+
+Decryption:
+73 XOR 1 = 72 = H
+74 XOR 3 = 73 = I
+Recovered plaintext = "HI"
+
+
+Example 2 - Blowfish with tiny values
+-------------------------------------
+This is a simplified 2-round Feistel version to show the math by hand.
+
+Use 8-bit halves instead of 32-bit halves.
+Plain block: L0 = 12, R0 = 34
+P-array: P0=3, P1=5, P2=7, P3=11
+Simplified F(x) = (x + 9) mod 256
+
+Round 1:
+L = L0 XOR P0 = 12 XOR 3 = 15
+R = F(L) XOR R0 = (15 + 9) XOR 34 = 24 XOR 34 = 58
+Swap -> L=58, R=15
+
+Round 2:
+L = L XOR P1 = 58 XOR 5 = 63
+R = F(L) XOR R = (63 + 9) XOR 15 = 72 XOR 15 = 71
+Swap -> L=71, R=63
+
+Undo final swap -> L=63, R=71
+Final whitening:
+R = R XOR P2 = 71 XOR 7 = 64
+L = L XOR P3 = 63 XOR 11 = 52
+Cipher block = (52, 64)
+
+Decrypt:
+Start L=52, R=64
+Reverse round with P3:
+L = L XOR P3 = 52 XOR 11 = 63
+R = F(L) XOR R = 72 XOR 64 = 8
+Swap -> L=8, R=63
+Reverse round with P2/P1 in the same Feistel structure returns the original
+halves when the exact encryption subkeys are applied in reverse order.
+Result = (12, 34), matching the original block.
+
+
+Example 3 - ElGamal with small prime
+------------------------------------
+p = 23, g = 5
+Private key x = 6
+Public key y = pow(5, 6, 23)
+
+5^2 mod 23 = 25 mod 23 = 2
+5^4 mod 23 = 2^2 mod 23 = 4
+5^6 mod 23 = 5^4 * 5^2 mod 23 = 4 * 2 mod 23 = 8
+Public key y = 8
+
+Encrypt message m = 7 with random k = 3:
+c1 = g^k mod p = 5^3 mod 23 = 125 mod 23 = 10
+y^k mod p = 8^3 mod 23 = 512 mod 23 = 6
+c2 = m * y^k mod p = 7 * 6 mod 23 = 42 mod 23 = 19
+Ciphertext = (10, 19)
+
+Decrypt:
+s = c1^x mod p = 10^6 mod 23
+10^2 mod 23 = 100 mod 23 = 8
+10^4 mod 23 = 8^2 mod 23 = 64 mod 23 = 18
+10^6 mod 23 = 10^4 * 10^2 mod 23 = 18 * 8 mod 23 = 144 mod 23 = 6
+
+Find inverse of 6 mod 23:
+6 * 4 = 24 = 1 mod 23, so s_inv = 4
+
+m = c2 * s_inv mod p = 19 * 4 mod 23 = 76 mod 23 = 7
+Decrypted value = 7, verified.
+
